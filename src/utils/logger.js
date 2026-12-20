@@ -14,7 +14,7 @@ const logger = winston.createLogger({
   ],
 });
 
-if (config.nodeEnv !== 'production') {
+if (config.nodeEnv !== 'production' && config.nodeEnv !== 'test') {
   logger.add(
     new winston.transports.Console({
       format: winston.format.combine(winston.format.colorize(), winston.format.simple()),
