@@ -108,4 +108,100 @@ async function getTransactions(userId, page, limit) {
   return { page, limit, entries: rows };
 }
 
-module.exports = { getWallet, topup, getTransactions };
+async function transfer(senderUserId, { toEmail, amount, description }) {
+  const amt = Number(amount).toFixed(2);
+  const connection = await pool.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    const [receivers] = await connection.execute(
+      'SELECT id FROM users WHERE email = ?',
+      [toEmail]
+    );
+    if (!receivers[0]) {
+      throw new AppError('Receiver not found', 404, 'RECEIVER_NOT_FOUND');
+    }
+    const receiverUserId = receivers[0].id;
+
+    if (receiverUserId === Number(senderUserId)) {
+      throw new AppError('Cannot transfer to yourself', 400, 'SELF_TRANSFER');
+    }
+
+    // Lock both wallets, smaller id first (prevents deadlock)
+    const [wallets] = await connection.execute(
+      `SELECT id, user_id FROM wallets
+       WHERE user_id IN (?, ?)
+       ORDER BY id
+       FOR UPDATE`,
+      [senderUserId, receiverUserId]
+    );
+
+    const senderWallet = wallets.find((w) => w.user_id === Number(senderUserId));
+    const receiverWallet = wallets.find((w) => w.user_id === receiverUserId);
+    if (!senderWallet || !receiverWallet) {
+      throw new AppError('Wallet not found', 404, 'WALLET_NOT_FOUND');
+    }
+
+    // Atomic check + debit in one statement
+    const [debitResult] = await connection.execute(
+      `UPDATE wallets
+       SET balance = balance - ?, version = version + 1
+       WHERE id = ? AND balance >= ?`,
+      [amt, senderWallet.id, amt]
+    );
+    if (debitResult.affectedRows === 0) {
+      throw new AppError('Insufficient balance', 422, 'INSUFFICIENT_FUNDS');
+    }
+
+    await connection.execute(
+      'UPDATE wallets SET balance = balance + ?, version = version + 1 WHERE id = ?',
+      [amt, receiverWallet.id]
+    );
+
+    const referenceId = randomUUID();
+    const [txnResult] = await connection.execute(
+      `INSERT INTO transactions (reference_id, type, amount, description)
+       VALUES (?, 'TRANSFER', ?, ?)`,
+      [referenceId, amt, description || 'Wallet transfer']
+    );
+    const transactionId = txnResult.insertId;
+
+    const [[senderAfter]] = await connection.execute(
+      'SELECT balance FROM wallets WHERE id = ?',
+      [senderWallet.id]
+    );
+    const [[receiverAfter]] = await connection.execute(
+      'SELECT balance FROM wallets WHERE id = ?',
+      [receiverWallet.id]
+    );
+
+    await connection.execute(
+      `INSERT INTO ledger_entries (transaction_id, wallet_id, entry_type, amount, balance_after)
+       VALUES (?, ?, 'DEBIT', ?, ?)`,
+      [transactionId, senderWallet.id, amt, senderAfter.balance]
+    );
+    await connection.execute(
+      `INSERT INTO ledger_entries (transaction_id, wallet_id, entry_type, amount, balance_after)
+       VALUES (?, ?, 'CREDIT', ?, ?)`,
+      [transactionId, receiverWallet.id, amt, receiverAfter.balance]
+    );
+
+    await connection.commit();
+
+    return {
+      referenceId,
+      type: 'TRANSFER',
+      amount: amt,
+      to: toEmail,
+      balance: senderAfter.balance,
+    };
+  } catch (err) {
+    await connection.rollback();
+    throw err;
+  } finally {
+    connection.release();
+  }
+}
+
+module.exports = { getWallet, topup, getTransactions, transfer };

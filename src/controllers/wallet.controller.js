@@ -18,4 +18,9 @@ const transactions = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: result });
 });
 
-module.exports = { getBalance, topup, transactions };
+const transfer = asyncHandler(async (req, res) => {
+  const result = await walletService.transfer(req.user.id, req.body);
+  res.status(201).json({ success: true, data: result });
+});
+
+module.exports = { getBalance, topup, transactions, transfer };
