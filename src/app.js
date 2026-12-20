@@ -2,6 +2,7 @@ const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
+const walletRoutes = require('./routes/wallet.routes');
 
 const authRoutes = require('./routes/auth.routes');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
@@ -18,6 +19,8 @@ app.get('/health', (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+
+app.use('/api/wallet', walletRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
