@@ -108,12 +108,43 @@ async function getTransactions(userId, page, limit) {
   return { page, limit, entries: rows };
 }
 
-async function transfer(senderUserId, { toEmail, amount, description }) {
+async function transfer(senderUserId, { toEmail, amount, description }, idempotencyKey) {
   const amt = Number(amount).toFixed(2);
   const connection = await pool.getConnection();
 
   try {
     await connection.beginTransaction();
+
+    // Idempotency: claim the key first. A duplicate key means this request was already handled.
+    if (idempotencyKey) {
+      try {
+        await connection.execute(
+          'INSERT INTO idempotency_keys (user_id, idempotency_key) VALUES (?, ?)',
+          [senderUserId, idempotencyKey]
+        );
+      } catch (err) {
+        if (err.code !== 'ER_DUP_ENTRY') throw err;
+
+        const [[saved]] = await connection.execute(
+          'SELECT response_body FROM idempotency_keys WHERE user_id = ? AND idempotency_key = ?',
+          [senderUserId, idempotencyKey]
+        );
+        await connection.rollback();
+
+        if (!saved || !saved.response_body) {
+          throw new AppError(
+            'Request with this key is still being processed',
+            409,
+            'REQUEST_IN_PROGRESS'
+          );
+        }
+        const body =
+          typeof saved.response_body === 'string'
+            ? JSON.parse(saved.response_body)
+            : saved.response_body;
+        return { ...body, replayed: true };
+      }
+    }
 
     const [receivers] = await connection.execute(
       'SELECT id FROM users WHERE email = ?',
@@ -187,15 +218,24 @@ async function transfer(senderUserId, { toEmail, amount, description }) {
       [transactionId, receiverWallet.id, amt, receiverAfter.balance]
     );
 
-    await connection.commit();
-
-    return {
+    const result = {
       referenceId,
       type: 'TRANSFER',
       amount: amt,
       to: toEmail,
       balance: senderAfter.balance,
     };
+
+    // Save the response so a retry with the same key gets the same answer
+    if (idempotencyKey) {
+      await connection.execute(
+        'UPDATE idempotency_keys SET response_body = ? WHERE user_id = ? AND idempotency_key = ?',
+        [JSON.stringify(result), senderUserId, idempotencyKey]
+      );
+    }
+
+    await connection.commit();
+    return result;
   } catch (err) {
     await connection.rollback();
     throw err;

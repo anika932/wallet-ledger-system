@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wallet System</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <h1>Wallet System</h1>
+
+    <!-- Login / Register -->
+    <section id="auth-view" class="card">
+      <h2 id="auth-title">Login</h2>
+      <form id="auth-form">
+        <input id="auth-name" type="text" placeholder="Name" hidden />
+        <input id="auth-email" type="email" placeholder="Email" required />
+        <input id="auth-password" type="password" placeholder="Password (min 8 characters)" required />
+        <button type="submit" id="auth-submit">Login</button>
+      </form>
+      <p id="auth-msg" class="msg"></p>
+      <p><button type="button" id="auth-toggle" class="link">New here? Create an account</button></p>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="dashboard-view" hidden>
+      <div class="card balance-card">
+        <div>
+          <p class="muted">Hello, <span id="user-name"></span></p>
+          <p class="muted">Balance</p>
+          <p class="balance" id="balance">0.00</p>
+        </div>
+        <button type="button" id="logout-btn" class="secondary">Logout</button>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h2>Add money</h2>
+          <form id="topup-form">
+            <input id="topup-amount" type="number" step="0.01" min="0.01" placeholder="Amount" required />
+            <button type="submit">Add</button>
+          </form>
+          <p id="topup-msg" class="msg"></p>
+        </div>
+
+        <div class="card">
+          <h2>Send money</h2>
+          <form id="transfer-form">
+            <input id="transfer-email" type="email" placeholder="Receiver email" required />
+            <input id="transfer-amount" type="number" step="0.01" min="0.01" placeholder="Amount" required />
+            <input id="transfer-note" type="text" maxlength="100" placeholder="Note (optional)" />
+            <button type="submit">Send</button>
+          </form>
+          <p id="transfer-msg" class="msg"></p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Transaction history</h2>
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance after</th><th>Note</th></tr>
+          </thead>
+          <tbody id="history-body"></tbody>
+        </table>
+        <p id="history-empty" class="muted" hidden>No transactions yet.</p>
+        <div class="pager">
+          <button type="button" id="prev-btn" class="secondary">Previous</button>
+          <span id="page-label">Page 1</span>
+          <button type="button" id="next-btn" class="secondary">Next</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
