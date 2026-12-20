@@ -3,6 +3,9 @@ const helmet = require('helmet');
 const cors = require('cors');
 const morgan = require('morgan');
 
+const authRoutes = require('./routes/auth.routes');
+const { notFound, errorHandler } = require('./middleware/errorHandler');
+
 const app = express();
 
 app.use(helmet());
@@ -13,5 +16,10 @@ app.use(morgan('dev'));
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', message: 'Wallet API is running' });
 });
+
+app.use('/api/auth', authRoutes);
+
+app.use(notFound);
+app.use(errorHandler);
 
 module.exports = app;
