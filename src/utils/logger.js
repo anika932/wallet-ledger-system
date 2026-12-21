@@ -14,10 +14,13 @@ const logger = winston.createLogger({
   ],
 });
 
-if (config.nodeEnv !== 'production' && config.nodeEnv !== 'test') {
+if (config.nodeEnv !== 'test') {
   logger.add(
     new winston.transports.Console({
-      format: winston.format.combine(winston.format.colorize(), winston.format.simple()),
+      format: 
+        config.nodeEnv === 'production' 
+            ? winston.format.simple()
+            : winston.format.combine(winston.format.colorize(), winston.format.simple()),
     })
   );
 }

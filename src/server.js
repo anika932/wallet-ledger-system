@@ -20,6 +20,7 @@ async function start() {
     process.on('SIGINT', () => shutdown('SIGINT'));
     process.on('SIGTERM', () => shutdown('SIGTERM'));
   } catch (err) {
+    console.error('Failed to start server:', err.message);
     logger.error('Failed to start server', { message: err.message });
     process.exit(1);
   }
