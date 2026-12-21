@@ -11,6 +11,7 @@ const pool = mysql.createPool({
   connectionLimit: 10,
   decimalNumbers: false,
   allowPublicKeyRetrieval: config.nodeEnv !== 'production',
+  ...(config.db.ssl ? { ssl: { rejectUnauthorized: false } } : {}),
 });
 
 async function testConnection() {
